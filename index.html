@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ranking Semanal — Sweet Stats</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F5F3FF;
+    --dark: #1A0A2E; --soft: #FAF8FF; --gold: #D4A843;
+    /* VENTAS — morado */
+    --pu-1: #DDD6FE; --pu-2: #A78BFA; --pu-3: #7C3AED; --pu-4: #5B21B6; --pu-5: #3B0764;
+    /* HORAS — naranja */
+    --or-1: #FED7AA; --or-2: #FB923C; --or-3: #EA580C; --or-4: #9A3412; --or-5: #431407;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(circle at 10% 20%, rgba(124,58,237,0.07) 0%, transparent 50%),
+                radial-gradient(circle at 90% 80%, rgba(234,88,12,0.06) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .app-wrapper { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .main-header { text-align: center; padding: 3rem 0 2rem; }
+  .main-header .script-title { font-family: 'Dancing Script', cursive; font-size: clamp(2rem,6vw,3.5rem); color: var(--pu-3); line-height: 1; display: block; }
+  .main-header h1 { font-family: 'Playfair Display', serif; font-size: clamp(2.5rem,8vw,5rem); color: var(--dark); line-height: 1; letter-spacing: -1px; margin: 0.2rem 0; }
+  .main-header .subtitle { color: var(--pu-3); font-size: 1rem; font-weight: 300; letter-spacing: 4px; text-transform: uppercase; margin-top: 0.5rem; }
+  .dots-divider { display: flex; align-items: center; gap: 0.5rem; justify-content: center; margin: 1.5rem 0; }
+  .dots-divider span { width: 6px; height: 6px; border-radius: 50%; background: var(--pu-2); opacity: 0.6; }
+  .dots-divider span:nth-child(3) { width: 10px; height: 10px; opacity: 1; background: var(--or-2); }
+  /* Tabs */
+  .tabs { display: flex; justify-content: center; gap: 1rem; margin-bottom: 2.5rem; }
+  .tab-btn { font-family: 'Playfair Display', serif; font-size: 1rem; padding: 0.75rem 2rem; border-radius: 50px; cursor: pointer; transition: all 0.3s ease; font-weight: 700; border: 2px solid transparent; }
+  .tab-btn.sales { background: var(--pu-3); color: white; box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+  .tab-btn.hours { background: var(--or-3); color: white; box-shadow: 0 4px 20px rgba(234,88,12,0.4); }
+  .tab-btn.inactive { background: white; color: #999; box-shadow: none; border-color: #E2D9F3; }
+  .tab-btn.sales.inactive:hover { border-color: var(--pu-3); color: var(--pu-3); }
+  .tab-btn.hours.inactive:hover { border-color: var(--or-3); color: var(--or-3); }
+  /* Config */
+  .config-card { background: white; border-radius: 24px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 30px rgba(91,33,182,0.07); border: 1px solid #E2D9F3; }
+  .config-card.hours-config { border-color: #FED7AA; box-shadow: 0 4px 30px rgba(234,88,12,0.07); }
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 600px) { .config-grid { grid-template-columns: 1fr; } }
+  .field-group label { display: block; font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 0.5rem; }
+  .config-card:not(.hours-config) .field-group label { color: var(--pu-3); }
+  .config-card.hours-config .field-group label { color: var(--or-3); }
+  .field-group input, .field-group select,
+  .week-picker select, .employee-row input { padding: 0.75rem 1rem; border: 1.5px solid #E2D9F3; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; color: var(--dark); background: var(--soft); transition: border-color 0.2s; outline: none; width: 100%; }
+  .config-card:not(.hours-config) .field-group input:focus,
+  .config-card:not(.hours-config) .field-group select:focus,
+  .config-card:not(.hours-config) .week-picker select:focus { border-color: var(--pu-3); }
+  .config-card.hours-config .field-group input:focus,
+  .config-card.hours-config .week-picker select:focus { border-color: var(--or-3); }
+  .week-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .week-picker select { appearance: auto; cursor: pointer; }
+  .employees-section { margin-top: 1rem; }
+  .employees-section h3 { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--dark); margin-bottom: 1rem; }
+  .employee-row { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; align-items: start; }
+  .employee-row.sales-row { grid-template-columns: 1fr 1fr auto; align-items: center; }
+  .employee-row.hours-row { grid-template-columns: 1.4fr 0.8fr 0.8fr auto; align-items: end; }
+  .employee-row input { border: 1.5px solid #E2D9F3; border-radius: 10px; background: var(--soft); }
+  .config-card:not(.hours-config) .employee-row input:focus { border-color: var(--pu-3); }
+  .config-card.hours-config .employee-row input:focus { border-color: var(--or-3); }
+  .input-group { display: flex; flex-direction: column; gap: 4px; }
+  .input-group input { text-align: center; }
+  .small-label { font-size: 0.68rem; text-align: center; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; }
+  .config-card:not(.hours-config) .small-label { color: var(--pu-2); }
+  .config-card.hours-config .small-label { color: var(--or-2); }
+  .btn-remove { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #E2D9F3; background: white; color: #ccc; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; margin-bottom: 2px; }
+  .config-card:not(.hours-config) .btn-remove:hover { border-color: var(--pu-3); color: var(--pu-3); }
+  .config-card.hours-config .btn-remove:hover { border-color: var(--or-3); color: var(--or-3); }
+  .btn-add-emp { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.2rem; border-radius: 50px; border: 2px dashed; background: transparent; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; margin-top: 0.5rem; }
+  .config-card:not(.hours-config) .btn-add-emp { border-color: var(--pu-2); color: var(--pu-3); }
+  .config-card:not(.hours-config) .btn-add-emp:hover { border-color: var(--pu-3); background: rgba(124,58,237,0.04); }
+  .config-card.hours-config .btn-add-emp { border-color: var(--or-1); color: var(--or-3); }
+  .config-card.hours-config .btn-add-emp:hover { border-color: var(--or-3); background: rgba(234,88,12,0.04); }
+  .btn-generate { width: 100%; padding: 1rem 2rem; border-radius: 50px; border: none; font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 700; cursor: pointer; transition: all 0.3s; margin-top: 1.5rem; letter-spacing: 0.5px; }
+  .btn-generate.sales-btn { background: linear-gradient(135deg, var(--pu-3), var(--pu-4)); color: white; box-shadow: 0 6px 24px rgba(124,58,237,0.4); }
+  .btn-generate.sales-btn:hover { box-shadow: 0 8px 32px rgba(124,58,237,0.55); transform: translateY(-2px); }
+  .btn-generate.hours-btn { background: linear-gradient(135deg, var(--or-2), var(--or-3)); color: white; box-shadow: 0 6px 24px rgba(234,88,12,0.4); }
+  .btn-generate.hours-btn:hover { box-shadow: 0 8px 32px rgba(234,88,12,0.55); transform: translateY(-2px); }
+  /* Ranking cards */
+  .ranking-output { display: none; }
+  .ranking-output.visible { display: block; }
+  .ranking-card { border-radius: 32px; overflow: hidden; position: relative; }
+  .ranking-card.sales-card { background: linear-gradient(160deg, #F5F3FF 0%, #EDE9FE 45%, #DDD6FE 100%); border: 1.5px solid rgba(124,58,237,0.18); box-shadow: 0 20px 60px rgba(124,58,237,0.18); }
+  .ranking-card.hours-card { background: linear-gradient(160deg, #FFF7ED 0%, #FFEDD5 45%, #FED7AA 100%); border: 1.5px solid rgba(234,88,12,0.18); box-shadow: 0 20px 60px rgba(234,88,12,0.18); }
+  .card-deco { position: absolute; top: -60px; right: -60px; width: 220px; height: 220px; border-radius: 50%; opacity: 0.12; }
+  .sales-card .card-deco { background: var(--pu-4); }
+  .hours-card .card-deco { background: var(--or-3); }
+  .card-deco-2 { position: absolute; bottom: -40px; left: -40px; width: 160px; height: 160px; border-radius: 50%; opacity: 0.08; }
+  .sales-card .card-deco-2 { background: var(--pu-5); }
+  .hours-card .card-deco-2 { background: var(--or-4); }
+  .ranking-header { padding: 2.5rem 2.5rem 1.5rem; position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+  .ranking-header-left .ranking-type-tag { display: inline-block; padding: 0.3rem 1rem; border-radius: 50px; font-size: 0.7rem; font-weight: 500; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .sales-card .ranking-type-tag { background: var(--pu-3); color: white; }
+  .hours-card .ranking-type-tag { background: var(--or-3); color: white; }
+  .ranking-header-left h2 { font-family: 'Playfair Display', serif; font-size: clamp(1.8rem,5vw,2.8rem); color: var(--dark); line-height: 1.1; }
+  .ranking-header-right { text-align: right; }
+  .week-label { font-size: 0.75rem; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 0.2rem; }
+  .sales-card .week-label { color: var(--pu-2); }
+  .hours-card .week-label { color: var(--or-2); }
+  .week-value { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--dark); }
+  .ranking-body { padding: 0 2.5rem 2.5rem; position: relative; z-index: 1; }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 1rem; margin-bottom: 2.5rem; padding-top: 1rem; }
+  .podium-slot { display: flex; flex-direction: column; align-items: center; flex: 1; max-width: 200px; }
+  .podium-slot.first { order: 2; }
+  .podium-slot.second { order: 1; }
+  .podium-slot.third { order: 3; }
+  .podium-avatar { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; color: white; margin-bottom: 0.5rem; position: relative; }
+  .podium-slot.first .podium-avatar { width: 84px; height: 84px; font-size: 1.7rem; background: linear-gradient(135deg, var(--gold), #B8873A); }
+  .sales-card .podium-slot.second .podium-avatar { background: linear-gradient(135deg, #C4B5FD, #7C3AED); }
+  .sales-card .podium-slot.third .podium-avatar { background: linear-gradient(135deg, #A78BFA, #5B21B6); }
+  .hours-card .podium-slot.second .podium-avatar { background: linear-gradient(135deg, #FDBA74, #EA580C); }
+  .hours-card .podium-slot.third .podium-avatar { background: linear-gradient(135deg, #FB923C, #9A3412); }
+  .crown-icon { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 1.3rem; }
+  .podium-name { font-family: 'Playfair Display', serif; font-size: 0.95rem; font-weight: 700; color: var(--dark); text-align: center; margin-bottom: 0.25rem; }
+  .sales-card .podium-value { color: var(--pu-3); }
+  .hours-card .podium-value { color: var(--or-3); }
+  .podium-value { font-size: 0.85rem; font-weight: 500; text-align: center; margin-bottom: 0.4rem; }
+  .podium-base { width: 100%; border-radius: 14px 14px 0 0; display: flex; align-items: center; justify-content: center; padding: 0.5rem; }
+  .sales-card .podium-slot.first .podium-base { height: 80px; background: rgba(124,58,237,0.15); }
+  .sales-card .podium-slot.second .podium-base { height: 56px; background: rgba(124,58,237,0.09); }
+  .sales-card .podium-slot.third .podium-base { height: 44px; background: rgba(124,58,237,0.06); }
+  .hours-card .podium-slot.first .podium-base { height: 80px; background: rgba(234,88,12,0.15); }
+  .hours-card .podium-slot.second .podium-base { height: 56px; background: rgba(234,88,12,0.09); }
+  .hours-card .podium-slot.third .podium-base { height: 44px; background: rgba(234,88,12,0.06); }
+  .podium-rank { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; }
+  .sales-card .podium-rank { color: var(--pu-3); }
+  .hours-card .podium-rank { color: var(--or-3); }
+  .rest-list { display: flex; flex-direction: column; gap: 0.6rem; }
+  .rest-item { display: flex; align-items: center; gap: 1rem; padding: 0.9rem 1.2rem; border-radius: 16px; background: rgba(255,255,255,0.65); border: 1px solid rgba(255,255,255,0.85); transition: transform 0.2s; }
+  .rest-item:hover { transform: translateX(4px); }
+  .rest-rank { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 700; min-width: 32px; text-align: center; }
+  .sales-card .rest-rank { color: var(--pu-3); }
+  .hours-card .rest-rank { color: var(--or-3); }
+  .rest-avatar { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; color: white; flex-shrink: 0; }
+  .rest-name { flex: 1; font-weight: 500; font-size: 0.95rem; color: var(--dark); }
+  .rest-value { font-family: 'Playfair Display', serif; font-size: 0.95rem; font-weight: 700; }
+  .sales-card .rest-value { color: var(--pu-3); }
+  .hours-card .rest-value { color: var(--or-3); }
+  .ranking-footer { padding: 1.25rem 2.5rem; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+  .sales-card .ranking-footer { border-top: 1px solid rgba(124,58,237,0.1); }
+  .hours-card .ranking-footer { border-top: 1px solid rgba(234,88,12,0.1); }
+  .brand-sig { font-family: 'Dancing Script', cursive; font-size: 1.3rem; }
+  .sales-card .brand-sig { color: var(--pu-3); }
+  .hours-card .brand-sig { color: var(--or-3); }
+  .footer-week-note { font-size: 0.75rem; font-weight: 300; }
+  .sales-card .footer-week-note { color: var(--pu-2); }
+  .hours-card .footer-week-note { color: var(--or-2); }
+  .section-label { font-size: 0.72rem; font-weight: 500; letter-spacing: 3px; text-transform: uppercase; margin: 1.5rem 0 0.75rem; }
+  .sales-card .section-label { color: var(--pu-2); }
+  .hours-card .section-label { color: var(--or-2); }
+  .action-bar { display: flex; gap: 1rem; justify-content: center; margin-top: 1.5rem; flex-wrap: wrap; }
+  .btn-action { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.75rem; border-radius: 50px; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .btn-capture-sales { background: var(--pu-4); color: white; box-shadow: 0 4px 16px rgba(91,33,182,0.3); }
+  .btn-capture-sales:hover { background: var(--pu-5); transform: translateY(-2px); }
+  .btn-capture-hours { background: var(--or-3); color: white; box-shadow: 0 4px 16px rgba(234,88,12,0.3); }
+  .btn-capture-hours:hover { background: var(--or-4); transform: translateY(-2px); }
+  .btn-reset { background: white; color: #888; border: 1.5px solid #E2D9F3; }
+  .btn-reset:hover { color: var(--pu-3); border-color: var(--pu-3); }
+  .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--dark); color: white; padding: 0.85rem 2rem; border-radius: 50px; font-size: 0.9rem; font-weight: 500; transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1); z-index: 999; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  /* Avatares ventas — morados */
+  .sales-card .av-0, .s-av-0 { background: linear-gradient(135deg, #8B5CF6, #5B21B6); }
+  .sales-card .av-1, .s-av-1 { background: linear-gradient(135deg, #7C3AED, #4C1D95); }
+  .sales-card .av-2, .s-av-2 { background: linear-gradient(135deg, #A78BFA, #6D28D9); }
+  .sales-card .av-3, .s-av-3 { background: linear-gradient(135deg, #C4B5FD, #7C3AED); }
+  .sales-card .av-4, .s-av-4 { background: linear-gradient(135deg, #6D28D9, #3B0764); }
+  .sales-card .av-5, .s-av-5 { background: linear-gradient(135deg, #9333EA, #5B21B6); }
+  .sales-card .av-6, .s-av-6 { background: linear-gradient(135deg, #7C3AED, #3B0764); }
+  .sales-card .av-7, .s-av-7 { background: linear-gradient(135deg, #A855F7, #6D28D9); }
+  .sales-card .av-8, .s-av-8 { background: linear-gradient(135deg, #5B21B6, #3B0764); }
+  .sales-card .av-9, .s-av-9 { background: linear-gradient(135deg, #8B5CF6, #4C1D95); }
+  /* Avatares horas — naranjas */
+  .hours-card .av-0, .h-av-0 { background: linear-gradient(135deg, #FB923C, #EA580C); }
+  .hours-card .av-1, .h-av-1 { background: linear-gradient(135deg, #F97316, #C2410C); }
+  .hours-card .av-2, .h-av-2 { background: linear-gradient(135deg, #FDBA74, #EA580C); }
+  .hours-card .av-3, .h-av-3 { background: linear-gradient(135deg, #F97316, #9A3412); }
+  .hours-card .av-4, .h-av-4 { background: linear-gradient(135deg, #EA580C, #7C2D12); }
+  .hours-card .av-5, .h-av-5 { background: linear-gradient(135deg, #FB923C, #9A3412); }
+  .hours-card .av-6, .h-av-6 { background: linear-gradient(135deg, #F97316, #431407); }
+  .hours-card .av-7, .h-av-7 { background: linear-gradient(135deg, #FBA042, #C2410C); }
+  .hours-card .av-8, .h-av-8 { background: linear-gradient(135deg, #EA580C, #431407); }
+  .hours-card .av-9, .h-av-9 { background: linear-gradient(135deg, #FB923C, #7C2D12); }
+  .brand-name-header { font-family: 'Dancing Script', cursive; font-size: 1.15rem; margin-top: 0.3rem; opacity: 0.85; }
+  .sales-card .brand-name-header { color: var(--pu-3); }
+  .hours-card .brand-name-header { color: var(--or-3); }
+</style>
+</head>
+<body>
+<div class="app-wrapper">
+  <header class="main-header">
+    <span class="script-title">Badulaque Paleto 24/7</span>
+    <h1>Rankings Semanales</h1>
+    <p class="subtitle">Reconociendo el talento de tu equipo</p>
+  </header>
+  <div class="dots-divider"><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="tabs">
+    <button class="tab-btn sales" onclick="switchTab('sales')">🏅 Más Ventas</button>
+    <button class="tab-btn hours inactive" onclick="switchTab('hours')">⏰ Más Horas</button>
+  </div>
+
+  <!-- CONFIG VENTAS -->
+  <div class="config-card" id="config-sales">
+    <div class="config-grid">
+      <div class="field-group">
+        <label>Inicio de semana</label>
+        <div class="week-picker" style="grid-template-columns: 0.7fr 1.3fr 1fr;">
+          <select id="sales-start-day"></select>
+          <select id="sales-start-month"></select>
+          <select id="sales-start-year"></select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label>Fin de semana</label>
+        <div class="week-picker" style="grid-template-columns: 0.7fr 1.3fr 1fr;">
+          <select id="sales-end-day"></select>
+          <select id="sales-end-month"></select>
+          <select id="sales-end-year"></select>
+        </div>
+      </div>
+    </div>
+    <div class="employees-section">
+      <h3>Empleados y sus ventas</h3>
+      <div id="sales-list"></div>
+      <button class="btn-add-emp" onclick="addEmployee('sales')">+ Agregar empleado</button>
+    </div>
+    <button class="btn-generate sales-btn" onclick="generateRanking('sales')">✨ Generar Ranking de Ventas</button>
+  </div>
+
+  <!-- CONFIG HORAS -->
+  <div class="config-card hours-config" id="config-hours" style="display:none;">
+    <div class="config-grid">
+      <div class="field-group">
+        <label>Inicio de semana</label>
+        <div class="week-picker" style="grid-template-columns: 0.7fr 1.3fr 1fr;">
+          <select id="hours-start-day"></select>
+          <select id="hours-start-month"></select>
+          <select id="hours-start-year"></select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label>Fin de semana</label>
+        <div class="week-picker" style="grid-template-columns: 0.7fr 1.3fr 1fr;">
+          <select id="hours-end-day"></select>
+          <select id="hours-end-month"></select>
+          <select id="hours-end-year"></select>
+        </div>
+      </div>
+    </div>
+    <div class="employees-section">
+      <h3>Empleados — horas y minutos trabajados</h3>
+      <div id="hours-list"></div>
+      <button class="btn-add-emp" onclick="addEmployee('hours')">+ Agregar empleado</button>
+    </div>
+    <button class="btn-generate hours-btn" onclick="generateRanking('hours')">✨ Generar Ranking de Horas</button>
+  </div>
+
+  <!-- OUTPUT VENTAS -->
+  <div class="ranking-output" id="output-sales">
+    <div class="ranking-card sales-card" id="capture-sales">
+      <div class="card-deco"></div><div class="card-deco-2"></div>
+      <div class="ranking-header">
+        <div class="ranking-header-left">
+          <span class="ranking-type-tag">💰 Ventas</span>
+          <h2 id="s-title">Top Vendedores<br><span style="color:#7C3AED;font-style:italic;">de la Semana</span></h2>
+          <p class="brand-name-header" id="s-brand-header">Badulaque Paleto 24/7</p>
+        </div>
+        <div class="ranking-header-right">
+          <p class="week-label">Semana</p>
+          <p class="week-value" id="s-week">—</p>
+        </div>
+      </div>
+      <div class="ranking-body">
+        <div class="podium" id="s-podium"></div>
+        <p class="section-label">Clasificación completa</p>
+        <div class="rest-list" id="s-rest"></div>
+      </div>
+      <div class="ranking-footer">
+        <span class="brand-sig">Badulaque Paleto 24/7</span>
+        <span class="footer-week-note" id="s-footer-range">Ranking semanal de ventas</span>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn-action btn-capture-sales" onclick="capture('sales')">📸 Guardar captura</button>
+      <button class="btn-action btn-reset" onclick="reset('sales')">← Editar datos</button>
+    </div>
+  </div>
+
+  <!-- OUTPUT HORAS -->
+  <div class="ranking-output" id="output-hours">
+    <div class="ranking-card hours-card" id="capture-hours">
+      <div class="card-deco"></div><div class="card-deco-2"></div>
+      <div class="ranking-header">
+        <div class="ranking-header-left">
+          <span class="ranking-type-tag">⏱ Horas</span>
+          <h2 id="h-title">Top Trabajadores<br><span style="color:#EA580C;font-style:italic;">de la Semana</span></h2>
+          <p class="brand-name-header" id="h-brand-header">Badulaque Paleto 24/7</p>
+        </div>
+        <div class="ranking-header-right">
+          <p class="week-label">Semana</p>
+          <p class="week-value" id="h-week">—</p>
+        </div>
+      </div>
+      <div class="ranking-body">
+        <div class="podium" id="h-podium"></div>
+        <p class="section-label">Clasificación completa</p>
+        <div class="rest-list" id="h-rest"></div>
+      </div>
+      <div class="ranking-footer">
+        <span class="brand-sig">Badulaque Paleto 24/7</span>
+        <span class="footer-week-note" id="h-footer-range">Ranking semanal de horas</span>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn-action btn-capture-hours" onclick="capture('hours')">📸 Guardar captura</button>
+      <button class="btn-action btn-reset" onclick="reset('hours')">← Editar datos</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let activeTab = 'sales';
+const salesData = [{ name: '', value: '' }];
+const hoursData = [{ name: '', hours: '', minutes: '' }];
+
+const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const MONTHS_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+function fillDateSelectors() {
+  const now = new Date();
+  const curYear = now.getFullYear();
+  // Lunes de la semana actual
+  const day = now.getDay() || 7;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - day + 1);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  ['sales','hours'].forEach(type => {
+    ['start','end'].forEach(edge => {
+      const ref = edge === 'start' ? monday : sunday;
+      const daySel   = document.getElementById(type + '-' + edge + '-day');
+      const monthSel = document.getElementById(type + '-' + edge + '-month');
+      const yearSel  = document.getElementById(type + '-' + edge + '-year');
+
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement('option');
+        opt.value = d; opt.textContent = String(d).padStart(2,'0');
+        if (d === ref.getDate()) opt.selected = true;
+        daySel.appendChild(opt);
+      }
+      MONTHS.forEach((m, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx; opt.textContent = m;
+        if (idx === ref.getMonth()) opt.selected = true;
+        monthSel.appendChild(opt);
+      });
+      for (let y = curYear - 1; y <= curYear + 2; y++) {
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        if (y === ref.getFullYear()) opt.selected = true;
+        yearSel.appendChild(opt);
+      }
+    });
+  });
+}
+
+function getDateLabel(type, edge) {
+  const d = document.getElementById(type + '-' + edge + '-day').value;
+  const m = parseInt(document.getElementById(type + '-' + edge + '-month').value);
+  const y = document.getElementById(type + '-' + edge + '-year').value;
+  return String(d).padStart(2,'0') + ' ' + MONTHS_SHORT[m] + ' ' + y;
+}
+
+function getWeekRange(type) {
+  const start = getDateLabel(type, 'start');
+  const end   = getDateLabel(type, 'end');
+  return start + ' — ' + end;
+}
+
+function renderList(type, data) {
+  const container = document.getElementById(type + '-list');
+  container.innerHTML = '';
+  data.forEach((emp, i) => {
+    const row = document.createElement('div');
+    if (type === 'sales') {
+      row.className = 'employee-row sales-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Nombre del empleado" value="${emp.name}" data-type="sales" data-field="name" data-idx="${i}" />
+        <input type="number" placeholder="Ventas ($)" value="${emp.value !== '' ? emp.value : ''}" min="0" step="1" data-type="sales" data-field="value" data-idx="${i}" />
+        <button class="btn-remove" onclick="removeEmployee('sales',${i})">×</button>
+      `;
+    } else {
+      row.className = 'employee-row hours-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Nombre del empleado" value="${emp.name}" data-type="hours" data-field="name" data-idx="${i}" />
+        <div class="input-group">
+          <input type="number" placeholder="0" value="${emp.hours !== '' ? emp.hours : ''}" min="0" max="168" step="1" data-type="hours" data-field="hours" data-idx="${i}" />
+          <span class="small-label">horas</span>
+        </div>
+        <div class="input-group">
+          <input type="number" placeholder="0" value="${emp.minutes !== '' ? emp.minutes : ''}" min="0" max="59" step="1" data-type="hours" data-field="minutes" data-idx="${i}" />
+          <span class="small-label">minutos</span>
+        </div>
+        <button class="btn-remove" onclick="removeEmployee('hours',${i})">×</button>
+      `;
+    }
+    container.appendChild(row);
+    row.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', e => {
+        const t = e.target.dataset.type, f = e.target.dataset.field;
+        const idx = parseInt(e.target.dataset.idx);
+        const arr = t === 'sales' ? salesData : hoursData;
+        if (f === 'name') arr[idx].name = e.target.value;
+        else if (f === 'value') arr[idx].value = e.target.value === '' ? '' : parseFloat(e.target.value) || 0;
+        else if (f === 'hours') arr[idx].hours = e.target.value === '' ? '' : parseInt(e.target.value) || 0;
+        else if (f === 'minutes') arr[idx].minutes = e.target.value === '' ? '' : Math.min(59, parseInt(e.target.value) || 0);
+      });
+    });
+  });
+}
+
+function addEmployee(type) {
+  const arr = type === 'sales' ? salesData : hoursData;
+  arr.push(type === 'sales' ? { name: '', value: '' } : { name: '', hours: '', minutes: '' });
+  renderList(type, arr);
+}
+
+function removeEmployee(type, idx) {
+  const arr = type === 'sales' ? salesData : hoursData;
+  if (arr.length <= 1) return;
+  arr.splice(idx, 1);
+  renderList(type, arr);
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('config-sales').style.display = tab === 'sales' ? 'block' : 'none';
+  document.getElementById('config-hours').style.display = tab === 'hours' ? 'block' : 'none';
+  document.getElementById('output-sales').classList.remove('visible');
+  document.getElementById('output-hours').classList.remove('visible');
+  document.querySelector('.tab-btn.sales').className = 'tab-btn sales' + (tab === 'sales' ? '' : ' inactive');
+  document.querySelector('.tab-btn.hours').className = 'tab-btn hours' + (tab === 'hours' ? '' : ' inactive');
+}
+
+function initials(name) {
+  return name.trim().split(' ').slice(0,2).map(w => w[0]||'').join('').toUpperCase() || '?';
+}
+function formatSales(val) { return '$' + Number(val).toLocaleString('es-MX'); }
+function formatHours(h, m) {
+  h = parseInt(h)||0; m = parseInt(m)||0;
+  return m === 0 ? h + ' hrs' : h + 'h ' + String(m).padStart(2,'0') + 'm';
+}
+function toMinutes(h, m) { return (parseInt(h)||0)*60 + (parseInt(m)||0); }
+
+function generateRanking(type) {
+  const arr = type === 'sales' ? salesData : hoursData;
+  const prefix = type === 'sales' ? 's' : 'h';
+  const range = getWeekRange(type);
+  const startLabel = getDateLabel(type, 'start');
+
+  let sorted;
+  if (type === 'sales') {
+    sorted = [...arr].filter(e => e.name.trim() && e.value !== '').sort((a,b) => b.value - a.value);
+  } else {
+    sorted = [...arr].filter(e => e.name.trim() && (e.hours !== '' || e.minutes !== ''))
+      .sort((a,b) => toMinutes(b.hours,b.minutes) - toMinutes(a.hours,a.minutes));
+  }
+  if (sorted.length === 0) { showToast('Agrega al menos un empleado con datos.'); return; }
+
+  // Semana en el header: "Semana del 28 Mar — 03 Abr 2026"
+  document.getElementById(prefix + '-week').textContent = range;
+  document.getElementById(prefix + '-brand-header').textContent = 'Badulaque Paleto 24/7';
+  document.getElementById(prefix + '-footer-range').textContent = 'Semana ' + range;
+
+  const podiumEl = document.getElementById(prefix + '-podium');
+  podiumEl.innerHTML = '';
+  const top3 = sorted.slice(0, Math.min(3, sorted.length));
+  const positions = ['first','second','third'];
+  const medals = ['🥇','🥈','🥉'];
+  const posOrder = sorted.length >= 3 ? [1,0,2] : (sorted.length === 2 ? [1,0] : [0]);
+
+  posOrder.forEach(posIdx => {
+    if (posIdx >= top3.length) return;
+    const emp = top3[posIdx];
+    const avIdx = posIdx % 10;
+    const valStr = type === 'sales' ? formatSales(emp.value) : formatHours(emp.hours, emp.minutes);
+    const slot = document.createElement('div');
+    slot.className = 'podium-slot ' + positions[posIdx];
+    slot.innerHTML = `
+      <div class="podium-avatar av-${avIdx}">
+        ${posIdx === 0 ? '<span class="crown-icon">👑</span>' : ''}
+        ${initials(emp.name)}
+      </div>
+      <p class="podium-name">${emp.name}</p>
+      <p class="podium-value">${valStr}</p>
+      <div class="podium-base"><span class="podium-rank">${medals[posIdx]}</span></div>
+    `;
+    podiumEl.appendChild(slot);
+  });
+
+  const restEl = document.getElementById(prefix + '-rest');
+  restEl.innerHTML = '';
+  sorted.forEach((emp, i) => {
+    const avIdx = i % 10;
+    const valStr = type === 'sales' ? formatSales(emp.value) : formatHours(emp.hours, emp.minutes);
+    const item = document.createElement('div');
+    item.className = 'rest-item';
+    item.innerHTML = `
+      <span class="rest-rank">#${i+1}</span>
+      <div class="rest-avatar av-${avIdx}">${initials(emp.name)}</div>
+      <span class="rest-name">${emp.name}</span>
+      <span class="rest-value">${valStr}</span>
+    `;
+    restEl.appendChild(item);
+  });
+
+  document.getElementById('config-' + type).style.display = 'none';
+  document.getElementById('output-' + type).classList.add('visible');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function reset(type) {
+  document.getElementById('output-' + type).classList.remove('visible');
+  document.getElementById('config-' + type).style.display = 'block';
+}
+
+function capture(type) {
+  const el = document.getElementById('capture-' + type);
+  showToast('Generando imagen…');
+  html2canvas(el, { scale: 2, useCORS: true, backgroundColor: null }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = 'ranking-' + (type === 'sales' ? 'ventas' : 'horas') + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('✅ ¡Imagen guardada!');
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+fillDateSelectors();
+renderList('sales', salesData);
+renderList('hours', hoursData);
+</script>
+</body>
+</html>
